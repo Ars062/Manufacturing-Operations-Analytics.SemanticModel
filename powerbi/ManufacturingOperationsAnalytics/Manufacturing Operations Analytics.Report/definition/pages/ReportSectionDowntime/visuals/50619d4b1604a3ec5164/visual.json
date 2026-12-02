@@ -1,37 +1,18 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "50619d4b1604a3ec5164",
   "position": {
     "x": 840,
     "y": 194,
-    "z": 300,
-    "height": 238,
     "width": 416,
+    "height": 238,
+    "z": 300,
     "tabOrder": 300
   },
   "visual": {
     "visualType": "pivotTable",
     "query": {
       "queryState": {
-        "Columns": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Fact Downtime Events"
-                    }
-                  },
-                  "Property": "start_hour"
-                }
-              },
-              "queryRef": "Fact Downtime Events.start_hour",
-              "nativeQueryRef": "start_hour",
-              "active": true
-            }
-          ]
-        },
         "Rows": {
           "projections": [
             {
@@ -46,8 +27,25 @@
                 }
               },
               "queryRef": "Dim Date.day_of_week",
-              "nativeQueryRef": "day_of_week",
-              "active": true
+              "nativeQueryRef": "day_of_week"
+            }
+          ]
+        },
+        "Columns": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Fact Downtime Events"
+                    }
+                  },
+                  "Property": "start_hour"
+                }
+              },
+              "queryRef": "Fact Downtime Events.start_hour",
+              "nativeQueryRef": "start_hour"
             }
           ]
         },

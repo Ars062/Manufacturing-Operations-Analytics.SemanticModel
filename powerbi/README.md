@@ -22,9 +22,39 @@ The report measures and `tests/test_powerbi_reconciliation.py` reconcile the car
 | Units per operating hour | 598.061 | Production units / operating hours |
 | Downtime events | 1,388 | Distinct downtime IDs |
 | Event downtime | 7,914.032 minutes | Sum of event durations |
+| Average event duration | 5.702 minutes | Average of event durations |
+| Median event duration | 1.501 minutes | Median of event durations |
+| Long stop events | 65 | Events ≥ 15 minutes |
+| Long stop event rate | 4.68% | Long stop events / all events |
+| Long stop downtime share | 61.87% | Long stop minutes / all event minutes |
 | Daily / hourly rows | 59 / 275 | Validated fact-table row counts |
+| Line days | 56 | Date-grain production line table |
+| Reconciliation checks | 10 (5 PASS, 5 REVIEW) | Auditable numeric checks |
 
 Operational Efficiency is a weighted ratio. It is not an average of row-level percentages and must not be labelled OEE.
+
+### New measures added
+
+| Measure | DAX pattern | Format | Purpose |
+|---|---|---|---|
+| Events per Operating Hour | DIVIDE([Downtime Events], [Operating Hours]) | #,##0.0 | Stoppage frequency per runtime hour |
+| Downtime Events per Production Day | DIVIDE([Downtime Events], [Production Days]) | #,##0.0 | Event count normalised by production days |
+| Long Stop Minutes | CALCULATE([Event Downtime Minutes], duration ≥ 15) | #,##0.0 | Minutes from long stops |
+| Long Stop Downtime Share | DIVIDE([Long Stop Minutes], [Event Downtime Minutes]) | 0.0% | Time-weighted long-stop concentration |
+| Downtime Events on Production Days | CALCULATE([Downtime Events], is_production_day = TRUE) | #,##0 | Event count scoped to production days |
+| Hourly Output Reconciliation Gap | [Total Production Units] − [Hourly Reported Output] | #,##0 | Disclosed output gap |
+| Daily Downtime Reconciliation Gap Minutes | [Downtime Hours] × 60 − [Event Downtime Minutes] | #,##0.0 | Disclosed downtime gap |
+
+### New model tables
+
+| File | Power BI table | Role |
+|---|---|---|
+| `fact_daily_line_performance.csv` | Fact Daily Line Performance | Date-grain production line table (relationship to Dim Date) |
+| `monthly_summary.csv` | Monthly Summary | Monthly operational summary |
+| `reconciliation_report.csv` | Reconciliation Report | Auditable numeric checks (no relationships) |
+| `kpi_catalogue.csv` | KPI Catalogue | Supported / unsupported KPI register (no relationships) |
+
+Operational Efficiency remains a weighted ratio of operating to monitored hours. Do not average the row-level efficiency percentages.
 
 ## Filters and interactions
 

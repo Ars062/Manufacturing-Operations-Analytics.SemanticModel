@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "74db6c06f3cb5d090a7e",
   "position": {
     "x": 24,
     "y": 448,
-    "z": 200,
-    "height": 240,
     "width": 600,
+    "height": 240,
+    "z": 200,
     "tabOrder": 200
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "Dim Product.product_name",
-              "nativeQueryRef": "product_name",
-              "active": true
+              "nativeQueryRef": "product_name"
             }
           ]
         },

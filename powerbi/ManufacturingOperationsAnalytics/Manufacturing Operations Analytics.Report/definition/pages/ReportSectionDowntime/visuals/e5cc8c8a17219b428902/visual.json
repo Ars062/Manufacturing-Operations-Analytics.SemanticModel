@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "e5cc8c8a17219b428902",
   "position": {
     "x": 24,
     "y": 194,
-    "z": 200,
-    "height": 238,
     "width": 392,
+    "height": 238,
+    "z": 200,
     "tabOrder": 200
   },
   "visual": {
@@ -27,8 +27,7 @@
                 }
               },
               "queryRef": "Fact Downtime Events.duration_band",
-              "nativeQueryRef": "duration_band",
-              "active": true
+              "nativeQueryRef": "duration_band"
             }
           ]
         },

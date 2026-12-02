@@ -11,6 +11,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+try:  # Supports both ``python src/etl.py`` and ``from src import etl``.
+    from src import kpis, reconciliation
+except ImportError:  # pragma: no cover - exercised by the CLI entry point.
+    import kpis  # type: ignore[no-redef]
+    import reconciliation  # type: ignore[no-redef]
+
 
 EXPECTED_MD5 = "d9c095d5eba8706ac7dda92af63f5c35"
 SOURCE_URL = "https://zenodo.org/records/18146866"
@@ -150,6 +156,7 @@ def build_project(source_path: Path, output_dir: Path, sqlite_path: Path) -> dic
             "pause_time_dec": "downtime_hours",
         }
     )
+    production_dates = set(daily["date"])
 
     # Hourly fact: retain unmatched observations to make missingness visible.
     output = raw_output.copy()
@@ -205,6 +212,7 @@ def build_project(source_path: Path, output_dir: Path, sqlite_path: Path) -> dic
     hourly_fact["source_coverage"] = hourly_fact["_merge"].map(
         {"both": "Both", "left_only": "Output only", "right_only": "Operations only"}
     )
+    hourly_fact["is_production_day"] = hourly_fact["date"].isin(production_dates)
     hourly_fact = hourly_fact.drop(columns="_merge")[
         [
             "hour_key",
@@ -223,6 +231,7 @@ def build_project(source_path: Path, output_dir: Path, sqlite_path: Path) -> dic
             "calculated_efficiency",
             "time_reconciliation_variance_h",
             "source_coverage",
+            "is_production_day",
         ]
     ].sort_values(["date", "hour_start"])
 
@@ -254,6 +263,12 @@ def build_project(source_path: Path, output_dir: Path, sqlite_path: Path) -> dic
         labels=["<1 min", "1–5 min", "5–15 min", "15–60 min", "60+ min"],
         right=False,
     ).astype(str)
+    events["is_production_day"] = events["date"].isin(production_dates)
+    events["event_scope"] = np.where(
+        events["is_production_day"],
+        "Production day",
+        "Outside production coverage",
+    )
     events = events[
         [
             "downtime_id",
@@ -266,8 +281,15 @@ def build_project(source_path: Path, output_dir: Path, sqlite_path: Path) -> dic
             "calculated_duration_minutes",
             "duration_variance_seconds",
             "duration_band",
+            "is_production_day",
+            "event_scope",
         ]
     ].sort_values("downtime_start_ts")
+
+    # Daily line-grain fact and monthly summary.
+    line_daily = kpis.build_daily_line_performance(daily, events)
+    monthly_summary = kpis.build_monthly_performance(line_daily)
+    kpi_catalogue = kpis.build_kpi_catalogue()
 
     product = (
         daily[["product_key", "product_type_l"]]
@@ -384,34 +406,74 @@ def build_project(source_path: Path, output_dir: Path, sqlite_path: Path) -> dic
             "reported and timestamp-derived duration should agree within one second",
         )
     )
+    quality.append(
+        quality_row(
+            "Event outside production coverage",
+            "Warning",
+            (~events["is_production_day"]).sum(),
+            len(events),
+            "downtime events should fall on a date with production; "
+            "outside-window events are retained and scoped",
+        )
+    )
+    quality.append(
+        quality_row(
+            "Monthly output reconciliation",
+            "Error",
+            int(
+                abs(
+                    monthly_summary["production_units"].sum()
+                    - daily["production_units"].sum()
+                )
+                > 0.001
+            ),
+            len(monthly_summary),
+            "monthly summary units must equal daily fact units",
+        )
+    )
+    quality.append(
+        quality_row(
+            "Daily line output reconciliation",
+            "Error",
+            int(
+                abs(
+                    line_daily["production_units"].sum()
+                    - daily["production_units"].sum()
+                )
+                > 0.001
+            ),
+            len(line_daily),
+            "date-grain line fact units must equal date × product fact units",
+        )
+    )
     quality_report = pd.DataFrame(quality)
 
-    monthly = daily.copy()
-    monthly["year_month"] = monthly["date"].dt.strftime("%Y-%m")
-    monthly_summary = (
-        monthly.groupby("year_month", as_index=False)
-        .agg(
-            production_days=("date", "nunique"),
-            production_units=("production_units", "sum"),
-            litres_produced=("liters_produced", "sum"),
-            monitored_hours=("monitored_hours", "sum"),
-            operating_hours=("operating_hours", "sum"),
-            downtime_hours=("downtime_hours", "sum"),
-        )
-        .sort_values("year_month")
-    )
-    monthly_summary["operational_efficiency"] = (
-        monthly_summary["operating_hours"] / monthly_summary["monitored_hours"]
-    )
-    monthly_summary["units_per_operating_hour"] = (
-        monthly_summary["production_units"] / monthly_summary["operating_hours"]
+    reconciliation_report = reconciliation.build_reconciliation_report(
+        daily, line_daily, hourly_fact, events, monthly_summary, dates
     )
 
-    weighted_efficiency = daily["operating_hours"].sum() / daily["monitored_hours"].sum()
-    valid_day = daily[daily["monitored_hours"] >= 1].copy()
-    best_day = valid_day.loc[valid_day["calculated_efficiency"].idxmax()]
-    worst_day = valid_day.loc[valid_day["calculated_efficiency"].idxmin()]
-    top_output = daily.loc[daily["production_units"].idxmax()]
+    production_events = events[events["is_production_day"]].copy()
+    all_event_metrics = kpis.long_stop_metrics(events["reported_duration_minutes"])
+    production_event_metrics = kpis.long_stop_metrics(
+        production_events["reported_duration_minutes"]
+    )
+    weighted_efficiency = kpis.weighted_ratio(
+        daily["operating_hours"], daily["monitored_hours"]
+    )
+    valid_day = line_daily[line_daily["monitored_hours"] >= 1].copy()
+    best_day = valid_day.loc[valid_day["operational_efficiency"].idxmax()]
+    worst_day = valid_day.loc[valid_day["operational_efficiency"].idxmin()]
+    top_output = line_daily.loc[line_daily["production_units"].idxmax()]
+    top_throughput = line_daily.loc[line_daily["units_per_operating_hour"].idxmax()]
+
+    daily_units = float(daily["production_units"].sum())
+    hourly_units = float(hourly_fact["production_units_reported"].sum())
+    daily_downtime_minutes = float(daily["downtime_hours"].sum()) * 60
+    event_minutes_production_days = float(
+        production_events["reported_duration_minutes"].sum()
+    )
+    output_gap = daily_units - hourly_units
+    downtime_gap = daily_downtime_minutes - event_minutes_production_days
 
     summary = {
         "source": {
@@ -423,35 +485,126 @@ def build_project(source_path: Path, output_dir: Path, sqlite_path: Path) -> dic
         "coverage": {
             "start_date": daily["date"].min().date().isoformat(),
             "end_date": daily["date"].max().date().isoformat(),
+            "date_dimension_start": dates["date"].min().date().isoformat(),
+            "date_dimension_end": dates["date"].max().date().isoformat(),
             "production_days": int(daily["date"].nunique()),
             "daily_rows": int(len(daily)),
+            "line_days": int(len(line_daily)),
             "hourly_rows": int(len(hourly_fact)),
             "downtime_events": int(len(events)),
+            "downtime_events_on_production_days": int(len(production_events)),
+            "downtime_events_outside_production_days": int(
+                (~events["is_production_day"]).sum()
+            ),
+            "event_log_start_date": events["date"].min().date().isoformat(),
+            "event_log_end_date": events["date"].max().date().isoformat(),
         },
         "kpis": {
-            "production_units": int(daily["production_units"].sum()),
+            "production_units": int(daily_units),
             "litres_produced": int(daily["liters_produced"].sum()),
             "monitored_hours": round(float(daily["monitored_hours"].sum()), 3),
             "operating_hours": round(float(daily["operating_hours"].sum()), 3),
             "downtime_hours": round(float(daily["downtime_hours"].sum()), 3),
             "weighted_operational_efficiency": round(float(weighted_efficiency), 6),
             "units_per_operating_hour": round(
-                float(daily["production_units"].sum() / daily["operating_hours"].sum()), 3
+                kpis.safe_divide(daily_units, daily["operating_hours"].sum()), 3
+            ),
+            "average_daily_output": round(
+                kpis.safe_divide(daily_units, daily["date"].nunique()), 3
+            ),
+            "downtime_share": round(
+                kpis.safe_divide(
+                    daily["downtime_hours"].sum(), daily["monitored_hours"].sum()
+                ),
+                6,
+            ),
+            "downtime_events": int(len(events)),
+            "downtime_events_on_production_days": int(len(production_events)),
+            "event_downtime_minutes_all_events": round(
+                float(all_event_metrics["event_minutes"]), 3
+            ),
+            "event_downtime_minutes_production_days": round(
+                float(production_event_metrics["event_minutes"]), 3
             ),
             "average_event_duration_minutes": round(
-                float(events["reported_duration_minutes"].mean()), 3
+                float(all_event_metrics["mean_minutes"]), 3
             ),
             "median_event_duration_minutes": round(
-                float(events["reported_duration_minutes"].median()), 3
+                float(all_event_metrics["median_minutes"]), 3
             ),
+            "p90_event_duration_minutes": round(
+                float(all_event_metrics["p90_minutes"]), 3
+            ),
+            "p95_event_duration_minutes": round(
+                float(all_event_metrics["p95_minutes"]), 3
+            ),
+            "long_stop_events": int(all_event_metrics["long_stop_events"]),
+            "long_stop_event_rate": round(
+                float(all_event_metrics["long_stop_event_rate"]), 6
+            ),
+            "long_stop_minutes": round(float(all_event_metrics["long_stop_minutes"]), 3),
+            "long_stop_downtime_share": round(
+                float(all_event_metrics["long_stop_downtime_share"]), 6
+            ),
+            "long_stop_events_on_production_days": int(
+                production_event_metrics["long_stop_events"]
+            ),
+            "long_stop_downtime_share_on_production_days": round(
+                float(production_event_metrics["long_stop_downtime_share"]), 6
+            ),
+            "events_per_production_day": round(
+                kpis.safe_divide(len(production_events), daily["date"].nunique()), 3
+            ),
+            "stoppage_frequency_per_operating_hour": round(
+                kpis.safe_divide(len(production_events), daily["operating_hours"].sum()),
+                3,
+            ),
+            "production_day_event_coverage": round(
+                kpis.safe_divide(len(production_events), len(events)), 6
+            ),
+        },
+        "reconciliation": {
+            "checks": int(len(reconciliation_report)),
+            "pass": int((reconciliation_report["status"] == "PASS").sum()),
+            "review": int((reconciliation_report["status"] == "REVIEW").sum()),
+            "daily_vs_hourly_output_gap_units": round(output_gap, 3),
+            "daily_vs_hourly_output_gap_pct_of_daily": round(
+                kpis.safe_divide(output_gap, daily_units), 6
+            ),
+            "daily_vs_event_downtime_gap_minutes": round(downtime_gap, 3),
+            "daily_vs_event_downtime_gap_pct_of_daily": round(
+                kpis.safe_divide(downtime_gap, daily_downtime_minutes), 6
+            ),
+        },
+        "capability": {
+            "supported_kpis": int(
+                (kpi_catalogue["support_status"] == "Supported").sum()
+            ),
+            "unsupported_kpis": int(
+                (kpi_catalogue["support_status"] == "Not supported").sum()
+            ),
+            "unsupported_categories": sorted(
+                str(value)
+                for value in kpi_catalogue.loc[
+                    kpi_catalogue["support_status"] == "Not supported", "category"
+                ].unique()
+            ),
+            "production_targets_supported": False,
+            "oee_supported": False,
+            "quality_kpis_supported": False,
+            "cost_kpis_supported": False,
         },
         "highlights": {
             "best_efficiency_date": best_day["date"].date().isoformat(),
-            "best_efficiency": round(float(best_day["calculated_efficiency"]), 6),
+            "best_efficiency": round(float(best_day["operational_efficiency"]), 6),
             "worst_efficiency_date": worst_day["date"].date().isoformat(),
-            "worst_efficiency": round(float(worst_day["calculated_efficiency"]), 6),
+            "worst_efficiency": round(float(worst_day["operational_efficiency"]), 6),
             "highest_output_date": top_output["date"].date().isoformat(),
             "highest_daily_units": int(top_output["production_units"]),
+            "highest_throughput_date": top_throughput["date"].date().isoformat(),
+            "highest_units_per_operating_hour": round(
+                float(top_throughput["units_per_operating_hour"]), 3
+            ),
         },
     }
 
@@ -460,10 +613,13 @@ def build_project(source_path: Path, output_dir: Path, sqlite_path: Path) -> dic
         "dim_date": dates,
         "dim_product": product,
         "fact_daily_production": daily,
+        "fact_daily_line_performance": line_daily,
         "fact_hourly_performance": hourly_fact,
         "fact_downtime_events": events,
         "monthly_summary": monthly_summary,
         "data_quality_report": quality_report,
+        "reconciliation_report": reconciliation_report,
+        "kpi_catalogue": kpi_catalogue,
     }
     for name, frame in tables.items():
         frame.to_csv(output_dir / f"{name}.csv", index=False, date_format="%Y-%m-%dT%H:%M:%S")
@@ -487,6 +643,33 @@ def build_project(source_path: Path, output_dir: Path, sqlite_path: Path) -> dic
         connection.execute(
             "CREATE INDEX IF NOT EXISTS ix_events_date ON fact_downtime_events(date_key)"
         )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS ix_line_date ON fact_daily_line_performance(date_key)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS ix_events_scope ON fact_downtime_events(is_production_day)"
+        )
+
+        views = {
+            "vw_daily_line_performance": "SELECT * FROM fact_daily_line_performance",
+            "vw_monthly_performance": "SELECT * FROM monthly_summary",
+            "vw_reconciliation": "SELECT * FROM reconciliation_report",
+            "vw_kpi_catalogue": "SELECT * FROM kpi_catalogue",
+            "vw_downtime_profile": """
+                SELECT
+                    duration_band,
+                    COUNT(*) AS event_count,
+                    SUM(reported_duration_minutes) AS total_downtime_minutes,
+                    AVG(reported_duration_minutes) AS average_downtime_minutes,
+                    MAX(reported_duration_minutes) AS maximum_downtime_minutes
+                FROM fact_downtime_events
+                WHERE is_production_day = 1
+                GROUP BY duration_band
+            """,
+        }
+        for view_name, definition in views.items():
+            connection.execute(f"DROP VIEW IF EXISTS {view_name}")
+            connection.execute(f"CREATE VIEW {view_name} AS {definition}")
         connection.commit()
 
     return summary

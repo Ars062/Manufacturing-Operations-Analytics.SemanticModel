@@ -75,10 +75,68 @@ CREATE TABLE fact_downtime_events (
     duration_band varchar(20) NOT NULL
 );
 
+CREATE TABLE fact_daily_line_performance (
+    date_key integer PRIMARY KEY REFERENCES dim_date(date_key),
+    date date NOT NULL,
+    production_day_index smallint NOT NULL,
+    product_count smallint NOT NULL,
+    product_mix varchar(40) NOT NULL,
+    production_units integer NOT NULL CHECK (production_units >= 0),
+    litres_produced integer NOT NULL CHECK (litres_produced >= 0),
+    monitored_hours numeric(14,8) NOT NULL,
+    operating_hours numeric(14,8) NOT NULL,
+    downtime_hours numeric(14,8) NOT NULL,
+    operational_efficiency numeric(12,8),
+    downtime_share numeric(12,8),
+    units_per_operating_hour numeric(14,4),
+    production_start_ts timestamp,
+    production_end_ts timestamp,
+    downtime_events integer NOT NULL CHECK (downtime_events >= 0),
+    event_downtime_minutes numeric(14,6) NOT NULL,
+    long_stop_events integer NOT NULL CHECK (long_stop_events >= 0),
+    long_stop_minutes numeric(14,6) NOT NULL,
+    events_per_operating_hour numeric(12,6),
+    long_stop_event_rate numeric(12,6),
+    long_stop_downtime_share numeric(12,6),
+    event_minutes_to_daily_downtime_ratio numeric(12,6),
+    rolling_7_production_day_output integer NOT NULL,
+    rolling_7_production_day_efficiency numeric(12,6),
+    cumulative_production_units bigint NOT NULL,
+    calendar_days_since_previous_production_day numeric(6,2)
+);
+
+CREATE TABLE reconciliation_report (
+    check_id varchar(60) PRIMARY KEY,
+    check_name varchar(160) NOT NULL,
+    left_source varchar(80) NOT NULL,
+    left_value numeric(18,6) NOT NULL,
+    right_source varchar(80) NOT NULL,
+    right_value numeric(18,6) NOT NULL,
+    variance numeric(18,6) NOT NULL,
+    variance_pct numeric(18,8),
+    tolerance numeric(18,6) NOT NULL,
+    unit varchar(30) NOT NULL,
+    status varchar(12) NOT NULL CHECK (status IN ('PASS','REVIEW','INFO')),
+    notes text NOT NULL
+);
+
+CREATE TABLE kpi_catalogue (
+    kpi_id varchar(60) PRIMARY KEY,
+    category varchar(40) NOT NULL,
+    kpi_name varchar(120) NOT NULL,
+    grain varchar(80),
+    formula text,
+    source_fields text,
+    support_status varchar(20) NOT NULL CHECK (support_status IN ('Supported','Not supported')),
+    powerbi_measure varchar(120),
+    limitation text
+);
+
 CREATE INDEX ix_daily_date ON fact_daily_production(date_key);
 CREATE INDEX ix_hourly_date ON fact_hourly_performance(date_key);
 CREATE INDEX ix_event_date ON fact_downtime_events(date_key);
 CREATE INDEX ix_event_start_hour ON fact_downtime_events(start_hour);
+CREATE INDEX ix_line_date ON fact_daily_line_performance(date_key);
 
 CREATE OR REPLACE VIEW vw_monthly_performance AS
 SELECT
@@ -104,3 +162,37 @@ SELECT
     MAX(reported_duration_minutes) AS maximum_downtime_minutes
 FROM fact_downtime_events
 GROUP BY duration_band;
+
+CREATE OR REPLACE VIEW vw_daily_line_performance AS
+SELECT
+    l.date_key,
+    l.date,
+    l.production_units,
+    l.litres_produced,
+    l.monitored_hours,
+    l.operating_hours,
+    l.downtime_hours,
+    l.operational_efficiency,
+    l.units_per_operating_hour,
+    l.downtime_events,
+    l.long_stop_events,
+    l.long_stop_minutes,
+    l.long_stop_downtime_share,
+    l.cumulative_production_units
+FROM fact_daily_line_performance l;
+
+CREATE OR REPLACE VIEW vw_kpi_support AS
+SELECT
+    kpi_id,
+    category,
+    kpi_name,
+    support_status,
+    limitation
+FROM kpi_catalogue;
+
+CREATE OR REPLACE VIEW vw_reconciliation_summary AS
+SELECT
+    status,
+    COUNT(*) AS check_count
+FROM reconciliation_report
+GROUP BY status;

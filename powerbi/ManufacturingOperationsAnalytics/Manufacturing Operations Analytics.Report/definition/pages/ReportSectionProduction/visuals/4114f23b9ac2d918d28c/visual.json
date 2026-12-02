@@ -1,37 +1,18 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "4114f23b9ac2d918d28c",
   "position": {
     "x": 24,
     "y": 76,
-    "z": 300,
-    "height": 276,
     "width": 600,
+    "height": 276,
+    "z": 300,
     "tabOrder": 300
   },
   "visual": {
     "visualType": "pivotTable",
     "query": {
       "queryState": {
-        "Columns": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Dim Product"
-                    }
-                  },
-                  "Property": "product_name"
-                }
-              },
-              "queryRef": "Dim Product.product_name",
-              "nativeQueryRef": "product_name",
-              "active": true
-            }
-          ]
-        },
         "Rows": {
           "projections": [
             {
@@ -46,8 +27,25 @@
                 }
               },
               "queryRef": "Dim Date.date",
-              "nativeQueryRef": "date",
-              "active": true
+              "nativeQueryRef": "date"
+            }
+          ]
+        },
+        "Columns": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Dim Product"
+                    }
+                  },
+                  "Property": "product_name"
+                }
+              },
+              "queryRef": "Dim Product.product_name",
+              "nativeQueryRef": "product_name"
             }
           ]
         },

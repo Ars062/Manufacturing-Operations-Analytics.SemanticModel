@@ -10,3 +10,6 @@ Daily time reconciliation,Warning,REVIEW,15,59,0.2542372881355932,monitored hour
 Hourly time reconciliation,Warning,PASS,0,262,0.0,monitored hours should approximately equal operating + downtime hours
 Unmatched hourly source record,Warning,REVIEW,16,275,0.05818181818181818,output and operational records should share a date-hour key
 Event duration reconciliation,Warning,PASS,0,1388,0.0,reported and timestamp-derived duration should agree within one second
+Event outside production coverage,Warning,REVIEW,18,1388,0.012968299711815562,downtime events should fall on a date with production; outside-window events are retained and scoped
+Monthly output reconciliation,Error,PASS,0,8,0.0,monthly summary units must equal daily fact units
+Daily line output reconciliation,Error,PASS,0,56,0.0,date-grain line fact units must equal date × product fact units

@@ -1,0 +1,56 @@
+table 'KPI Catalogue'
+
+	column 'kpi_id'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: kpi_id
+
+	column 'category'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: category
+
+	column 'kpi_name'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: kpi_name
+
+	column 'grain'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: grain
+
+	column 'formula'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: formula
+
+	column 'source_fields'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: source_fields
+
+	column 'support_status'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: support_status
+
+	column 'powerbi_measure'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: powerbi_measure
+
+	column 'limitation'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: limitation
+
+	partition 'KPI Catalogue' = m
+		mode: import
+		source =
+			let
+				Source = Csv.Document(File.Contents("data/processed/kpi_catalogue.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				Typed = Table.TransformColumnTypes(Headers, {{"kpi_id", type text}, {"category", type text}, {"kpi_name", type text}, {"grain", type text}, {"formula", type text}, {"source_fields", type text}, {"support_status", type text}, {"powerbi_measure", type text}, {"limitation", type text}}, "en-GB")
+			in
+				Typed

@@ -1,0 +1,111 @@
+table 'Monthly Summary'
+
+	column 'year_month'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: year_month
+
+	column 'production_days'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: production_days
+
+	column 'production_units'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: production_units
+
+	column 'litres_produced'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: litres_produced
+
+	column 'monitored_hours'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: monitored_hours
+
+	column 'operating_hours'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: operating_hours
+
+	column 'downtime_hours'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: downtime_hours
+
+	column 'operational_efficiency'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: operational_efficiency
+
+	column 'units_per_operating_hour'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: units_per_operating_hour
+
+	column 'average_daily_output'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: average_daily_output
+
+	column 'downtime_share'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: downtime_share
+
+	column 'downtime_events'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: downtime_events
+
+	column 'event_downtime_minutes'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: event_downtime_minutes
+
+	column 'event_minutes_per_production_day'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: event_minutes_per_production_day
+
+	column 'long_stop_events'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: long_stop_events
+
+	column 'long_stop_minutes'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: long_stop_minutes
+
+	column 'long_stop_event_rate'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: long_stop_event_rate
+
+	column 'long_stop_downtime_share'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: long_stop_downtime_share
+
+	column 'events_per_production_day'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: events_per_production_day
+
+	column 'events_per_operating_hour'
+		dataType: double
+		summarizeBy: none
+		sourceColumn: events_per_operating_hour
+
+	partition 'Monthly Summary' = m
+		mode: import
+		source =
+			let
+				Source = Csv.Document(File.Contents("data/processed/monthly_summary.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+				Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+				Typed = Table.TransformColumnTypes(Headers, {{"year_month", type text}, {"production_days", Int64.Type}, {"production_units", Int64.Type}, {"litres_produced", Int64.Type}, {"monitored_hours", type number}, {"operating_hours", type number}, {"downtime_hours", type number}, {"operational_efficiency", type number}, {"units_per_operating_hour", type number}, {"average_daily_output", type number}, {"downtime_share", type number}, {"downtime_events", Int64.Type}, {"event_downtime_minutes", type number}, {"event_minutes_per_production_day", type number}, {"long_stop_events", Int64.Type}, {"long_stop_minutes", type number}, {"long_stop_event_rate", type number}, {"long_stop_downtime_share", type number}, {"events_per_production_day", type number}, {"events_per_operating_hour", type number}}, "en-GB")
+			in
+				Typed

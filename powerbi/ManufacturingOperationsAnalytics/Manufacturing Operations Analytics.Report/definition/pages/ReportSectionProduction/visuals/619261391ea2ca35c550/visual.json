@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "619261391ea2ca35c550",
   "position": {
     "x": 432,
     "y": 368,
-    "z": 250,
-    "height": 320,
     "width": 392,
+    "height": 320,
+    "z": 250,
     "tabOrder": 250
   },
   "visual": {
@@ -27,26 +27,7 @@
                 }
               },
               "queryRef": "Dim Date.date",
-              "nativeQueryRef": "date",
-              "active": true
-            }
-          ]
-        },
-        "Size": {
-          "projections": [
-            {
-              "field": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "KPI_Measures"
-                    }
-                  },
-                  "Property": "Monitored Hours"
-                }
-              },
-              "queryRef": "KPI_Measures.Monitored Hours",
-              "nativeQueryRef": "Monitored Hours"
+              "nativeQueryRef": "date"
             }
           ]
         },
@@ -64,8 +45,7 @@
                 }
               },
               "queryRef": "KPI_Measures.Downtime Hours",
-              "nativeQueryRef": "Downtime Hours",
-              "active": true
+              "nativeQueryRef": "Downtime Hours"
             }
           ]
         },
@@ -84,6 +64,24 @@
               },
               "queryRef": "KPI_Measures.Total Production Units",
               "nativeQueryRef": "Total Production Units"
+            }
+          ]
+        },
+        "Size": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "KPI_Measures"
+                    }
+                  },
+                  "Property": "Monitored Hours"
+                }
+              },
+              "queryRef": "KPI_Measures.Monitored Hours",
+              "nativeQueryRef": "Monitored Hours"
             }
           ]
         }

@@ -6,6 +6,10 @@
 
 An end-to-end manufacturing analytics project that uses Python and SQL to transform real industrial filling-line data into an auditable star schema for production, efficiency and downtime analysis. The repository includes an editable Power BI Project (`.pbip`) with a TMDL semantic model, four PBIR report pages and screenshots captured from Power BI Desktop.
 
+## Inspiration / Original project
+
+This project is adapted from **[manufacturing-operations-analytics](https://github.com/agbajames/manufacturing-operations-analytics)** by James Agba, which provided the original implementation, dataset, ETL pipeline, star schema, Power BI report structure, tests, and documentation. All credit for the original concept, data dictionary, and foundational architecture goes to the original author.
+
 ## Power BI report pages
 
 ![Analytical workbook preview](assets/workbook_preview.png)
@@ -48,6 +52,21 @@ This project answers:
 
 These findings are descriptive. The source has no stop-reason, machine or operator fields, so the analysis does not claim root causes.
 
+## KPI coverage: supported versus unsupported
+
+The dataset supports production output, throughput, downtime and operational-efficiency analysis. It does **not** contain fields for production targets, defects, rejects, costs, labour, scheduled capacity or ideal cycle time, so the following are deliberately **not calculated** and are recorded as unsupported in `docs/kpi_definitions.md` and `data/processed/kpi_catalogue.csv`:
+
+- Production target attainment / actual vs planned (no target or plan fields)
+- Capacity utilisation (no scheduled capacity or rated speed)
+- Overall Equipment Effectiveness (OEE) and its availability / performance / quality components
+- Quality rate, yield, defect rate and rejection trend (no quality outcome fields)
+- Scrap / waste (no waste or scrap quantities)
+- Production cost, cost per unit and material cost variance (no cost or ledger fields)
+- Labour productivity (no labour hours or headcount)
+- Energy / resource consumption (no meter data)
+
+No business data is fabricated to fill these gaps. Every supported ratio is a weighted ratio calculated from additive components; row-level percentages are never averaged.
+
 ## Architecture
 
 ![Manufacturing analytics architecture](assets/diagrams/architecture.svg)
@@ -71,16 +90,31 @@ manufacturing-operations-analytics/
   data/
     raw/
     processed/
+      fact_daily_line_performance.csv   # New: date-grain production line table
+      reconciliation_report.csv         # New: auditable numeric reconciliation checks
+      kpi_catalogue.csv                 # New: supported / unsupported KPI register
+      ... (original seven CSV outputs)
     manufacturing_analytics.sqlite
   docs/
+    data_dictionary.md
+    data_limitations.md
+    kpi_definitions.md                  # New: KPI formulas, assumptions, limitations
+    reconciliation.md                   # New: reconciliation check definitions
   powerbi/
   scripts/
+    build_powerbi_project.mjs
   sql/
+    load_postgres.sql
+    postgres_schema.sql
   src/
     etl.py
+    kpis.py                             # New: pure KPI calculations
+    reconciliation.py                   # New: numeric reconciliation checks
   tests/
     test_etl.py
+    test_kpis.py                        # New: KPI calculation tests
     test_powerbi_reconciliation.py
+    test_reconciliation.py              # New: reconciliation tests
   Manufacturing_Operations_Analytics.xlsx
   requirements.txt
 ```
@@ -94,7 +128,7 @@ python src/etl.py
 python -m unittest discover -s tests -v
 ```
 
-The ETL verifies the source MD5 before processing. It writes seven CSV outputs, an analysis summary and a SQLite database.
+The ETL verifies the source MD5 before processing. It writes ten CSV outputs, an analysis summary and a SQLite database. Three additional tables are new: `fact_daily_line_performance` (date-grain line table), `reconciliation_report` (auditable numeric checks) and `kpi_catalogue` (supported / unsupported KPI register).
 
 ## Open and refresh the Power BI report
 

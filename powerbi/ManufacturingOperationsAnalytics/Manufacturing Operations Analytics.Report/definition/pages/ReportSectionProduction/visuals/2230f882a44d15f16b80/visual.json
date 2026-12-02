@@ -1,37 +1,18 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.10.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "2230f882a44d15f16b80",
   "position": {
     "x": 24,
     "y": 368,
-    "z": 300,
-    "height": 320,
     "width": 392,
+    "height": 320,
+    "z": 300,
     "tabOrder": 300
   },
   "visual": {
     "visualType": "pivotTable",
     "query": {
       "queryState": {
-        "Columns": {
-          "projections": [
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Fact Hourly Performance"
-                    }
-                  },
-                  "Property": "hour_start"
-                }
-              },
-              "queryRef": "Fact Hourly Performance.hour_start",
-              "nativeQueryRef": "hour_start",
-              "active": true
-            }
-          ]
-        },
         "Rows": {
           "projections": [
             {
@@ -46,8 +27,25 @@
                 }
               },
               "queryRef": "Dim Date.day_of_week",
-              "nativeQueryRef": "day_of_week",
-              "active": true
+              "nativeQueryRef": "day_of_week"
+            }
+          ]
+        },
+        "Columns": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Fact Hourly Performance"
+                    }
+                  },
+                  "Property": "hour_start"
+                }
+              },
+              "queryRef": "Fact Hourly Performance.hour_start",
+              "nativeQueryRef": "hour_start"
             }
           ]
         },

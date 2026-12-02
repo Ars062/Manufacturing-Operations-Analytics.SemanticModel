@@ -85,3 +85,33 @@ CALCULATE (
     COUNTROWS ( 'Data Quality Report' ),
     'Data Quality Report'[status] = "REVIEW"
 )
+
+// Downtime frequency and concentration measures
+Events per Operating Hour =
+DIVIDE ( [Downtime Events], [Operating Hours] )
+
+Downtime Events per Production Day =
+DIVIDE ( [Downtime Events], [Production Days] )
+
+Long Stop Minutes =
+CALCULATE (
+    [Event Downtime Minutes],
+    'Fact Downtime Events'[reported_duration_minutes] >= 15
+)
+
+Long Stop Downtime Share =
+DIVIDE ( [Long Stop Minutes], [Event Downtime Minutes] )
+
+// Reconciliation gap measures (differences are disclosed, not allocated)
+Hourly Output Reconciliation Gap =
+[Total Production Units] - [Hourly Reported Output]
+
+Daily Downtime Reconciliation Gap Minutes =
+[Downtime Hours] * 60 - [Event Downtime Minutes]
+
+// Production-day-scoped event measures
+Downtime Events on Production Days =
+CALCULATE (
+    [Downtime Events],
+    'Fact Downtime Events'[is_production_day] = TRUE
+)
